@@ -14,13 +14,12 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - uses: beerpiss/theos-action@v1.7.0
+      - uses: Randomblock1/theos-action@184d67154adbc25eb9b11694b9a51fdb55dee51d
         with:
-          theos-sdks: https://github.com/theos/sdks
-          theos-sdks-ref: master-146e41f
+          theos-dir: /home/runner/theos
       - name: Build jailbreak package
         env:
           THEOS: /home/runner/theos
@@ -44,7 +43,7 @@ jobs:
           if-no-files-found: error
   release:
     needs: [ios, windows]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/download-artifact@v4
         with:
