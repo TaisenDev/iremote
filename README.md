@@ -8,7 +8,7 @@ Controla una PC con Windows desde un iPad mini con iOS 8 y jailbreak, dentro de 
 
 ## Inicio rápido
 
-1. Extrae el receptor de [Releases](https://github.com/TaisenDev/iremote/releases) en una carpeta permanente y abre `Start-iRemote.ps1`.
+1. Compila el receptor desde el código con `powershell.exe -NoProfile -File windows/Build.ps1 -OutputDirectory .\dist\windows` y abre `Start-iRemote.ps1` en esa carpeta.
 2. Pulsa **Mostrar QR** en Windows y **Escanear QR** en el iPad. Cuando se vinculen, puedes cerrar la ventana de Windows y el receptor seguirá en la bandeja.
 3. Para volver a entrar, toca **Conectar**. iremote busca el mismo equipo aunque cambie de IP. **Iniciar al entrar en Windows** es opcional.
 
