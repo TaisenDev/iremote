@@ -4,19 +4,30 @@ on:
   push:
     tags:
       - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing version tag to rebuild and publish
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.release_tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
   ios:
     runs-on: ubuntu-22.04
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+          fetch-depth: 0
       - uses: Randomblock1/theos-action@184d67154adbc25eb9b11694b9a51fdb55dee51d
         with:
           theos-dir: /home/runner/theos
@@ -31,22 +42,35 @@ jobs:
           if-no-files-found: error
   windows:
     runs-on: windows-2022
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
       - name: Build Windows receiver
         shell: pwsh
         run: ./windows/Build.ps1 -OutputDirectory dist/windows
+      - name: Package Windows receiver
+        shell: pwsh
+        run: |
+          $archive = "dist/iremote-windows-$env:RELEASE_TAG.zip"
+          Compress-Archive -Path "dist/windows/*" -DestinationPath $archive -CompressionLevel Optimal -Force
+          if (-not (Test-Path -LiteralPath $archive)) { throw 'No se creó el paquete Windows.' }
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-receiver
-          path: dist/windows/*
+          name: windows-host
+          path: dist/iremote-windows-*.zip
           if-no-files-found: error
   release:
     needs: [ios, windows]
     runs-on: ubuntu-22.04
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.release_tag || github.ref }}
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
@@ -56,7 +80,7 @@ jobs:
         shell: bash
         run: |
           git fetch --force --tags origin
-          release_tag="$GITHUB_REF_NAME"
+          release_tag="$RELEASE_TAG"
           previous_tag="$(git tag --merged "$release_tag" --sort=-version:refname | grep -Fvx "$release_tag" | head -n 1 || true)"
           {
             printf '## Cambios de %s\n\n' "$release_tag"
@@ -69,4 +93,23 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release-assets/ios-deb/*.deb --verify-tag --title "iremote $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes.md"
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" \
+              release-assets/ios-deb/*.deb \
+              release-assets/windows-host/*.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+            gh release edit "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$RELEASE_TAG" \
+              release-assets/ios-deb/*.deb \
+              release-assets/windows-host/*.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --title "iremote $RELEASE_TAG" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
