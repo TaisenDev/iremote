@@ -111,5 +111,6 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
               --title "iremote $RELEASE_TAG" \
+              --prerelease \
               --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
